@@ -6,6 +6,8 @@ const KonvaCanvas = () => {
   const [circles, setCircles] = useState([]);
   const [lines, setLines] = useState([]);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [hoveredCircle, setHoveredCircle] = useState(null);
+  const [hoveredLine, setHoveredLine] = useState(null);
   const stageRef = useRef(null);
   const startPosRef = useRef(null);
   const isDraggingRef = useRef(false);
@@ -43,13 +45,14 @@ const KonvaCanvas = () => {
         setLines((prevLines) => [
           ...prevLines,
           {
+            id: Date.now(),
             points: [
               startPosRef.current.x,
               startPosRef.current.y,
               pos.x,
               pos.y,
             ],
-            stroke: "black",
+            stroke: "white",
             strokeWidth: 5,
           },
         ]);
@@ -75,12 +78,13 @@ const KonvaCanvas = () => {
       setCircles((prevCircles) => [
         ...prevCircles,
         {
+          id: Date.now(),
           x: pos.x,
           y: pos.y,
           radius: 30,
           fill: "transparent",
-          stroke: "black",
-          strokeWidth: 2,
+          stroke: "white",
+          strokeWidth: 3,
         },
       ]);
     }
@@ -113,11 +117,25 @@ const KonvaCanvas = () => {
     const reader = new FileReader();
     reader.onload = (event) => {
       const data = JSON.parse(event.target.result);
-      setCircles(data.circles || []);
-      setLines(data.lines || []);
+      // Ensure all shapes have IDs
+      setCircles(
+        (data.circles || []).map((c, i) => ({
+          ...c,
+          id: c.id || Date.now() + i,
+        }))
+      );
+      setLines(
+        (data.lines || []).map((l, i) => ({
+          ...l,
+          id: l.id || Date.now() + i + 10000,
+        }))
+      );
     };
     reader.readAsText(file);
   };
+
+  const imageUrl =
+    "https://images.unsplash.com/photo-1761839257870-06874bda71b5?ixlib=rb-4.1.0&ixid=M3wxMjA3fDF8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=1169";
 
   return (
     <div>
@@ -125,35 +143,68 @@ const KonvaCanvas = () => {
       <button onClick={exportToJson}>Export JSON</button>
       <input type="file" accept=".json" onChange={importFromFile} />
 
-      <Stage
-        width={800}
-        height={600}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
+      <div
         style={{
-          border: "1px solid #ccc",
+          position: "relative",
+          display: "inline-block",
           marginTop: "10px",
-          backgroundColor: "#f3f3f3",
         }}
-        ref={stageRef}
       >
-        <Layer>
-          {circles.map((c, i) => (
-            <Circle key={i} {...c} />
-          ))}
+        {/* Image behind canvas */}
+        <img
+          src={imageUrl}
+          alt="background"
+          style={{
+            position: "relative",
+            objectFit: "cover",
+            width: 800,
+            height: 600,
+            zIndex: 0,
+          }}
+        />
 
-          {lines.map((l, i) => (
-            <Line
-              key={i}
-              {...l}
-              tension={0.5}
-              lineCap="round"
-              lineJoin="round"
-            />
-          ))}
-        </Layer>
-      </Stage>
+        {/* Canvas on top - transparent */}
+        <Stage
+          width={800}
+          height={600}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 0,
+            zIndex: 1,
+            border: "1px solid #ccc",
+          }}
+          ref={stageRef}
+        >
+          <Layer>
+            {circles.map((c, i) => (
+              <Circle
+                key={c.id || i}
+                {...c}
+                stroke={hoveredCircle === c.id ? "#ffeb3b" : c.stroke}
+                onMouseEnter={() => setHoveredCircle(c.id)}
+                onMouseLeave={() => setHoveredCircle(null)}
+              />
+            ))}
+
+            {lines.map((l, i) => (
+              <Line
+                key={l.id || i}
+                {...l}
+                tension={0.5}
+                lineCap="round"
+                lineJoin="round"
+                stroke={hoveredLine === l.id ? "#ffeb3b" : l.stroke}
+                onMouseEnter={() => setHoveredLine(l.id)}
+                onMouseLeave={() => setHoveredLine(null)}
+              />
+            ))}
+          </Layer>
+        </Stage>
+      </div>
     </div>
   );
 };
