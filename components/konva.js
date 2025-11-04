@@ -6,6 +6,7 @@ const KonvaCanvas = () => {
   const [circles, setCircles] = useState([]);
   const [lines, setLines] = useState([]);
   const [isDrawing, setIsDrawing] = useState(false);
+  const [drawingModeEnabled, setDrawingModeEnabled] = useState(true);
   const [hoveredCircle, setHoveredCircle] = useState(null);
   const [hoveredLine, setHoveredLine] = useState(null);
   const stageRef = useRef(null);
@@ -38,55 +39,60 @@ const KonvaCanvas = () => {
     if (distance > 5) {
       isDraggingRef.current = true;
 
-      // Start drawing if not already started
-      if (!isDrawingRef.current) {
-        isDrawingRef.current = true;
-        setIsDrawing(true);
-        setLines((prevLines) => [
-          ...prevLines,
-          {
-            id: Date.now(),
-            points: [
-              startPosRef.current.x,
-              startPosRef.current.y,
-              pos.x,
-              pos.y,
-            ],
-            stroke: "white",
-            strokeWidth: 5,
-          },
-        ]);
-      } else {
-        // Continue drawing
-        setLines((prevLines) => {
-          const newLines = [...prevLines];
-          const lastLine = newLines[newLines.length - 1];
-          if (lastLine) {
-            lastLine.points = lastLine.points.concat([pos.x, pos.y]);
-          }
-          return newLines;
-        });
+      // Only draw if drawing mode is enabled
+      if (drawingModeEnabled) {
+        // Start drawing if not already started
+        if (!isDrawingRef.current) {
+          isDrawingRef.current = true;
+          setIsDrawing(true);
+          setLines((prevLines) => [
+            ...prevLines,
+            {
+              id: Date.now(),
+              points: [
+                startPosRef.current.x,
+                startPosRef.current.y,
+                pos.x,
+                pos.y,
+              ],
+              stroke: "white",
+              strokeWidth: 5,
+            },
+          ]);
+        } else {
+          // Continue drawing
+          setLines((prevLines) => {
+            const newLines = [...prevLines];
+            const lastLine = newLines[newLines.length - 1];
+            if (lastLine) {
+              lastLine.points = lastLine.points.concat([pos.x, pos.y]);
+            }
+            return newLines;
+          });
+        }
       }
     }
   };
 
   const handleMouseUp = (e) => {
     if (!isDraggingRef.current) {
-      // Single click → add circle
-      const stage = e.target.getStage();
-      const pos = stage.getPointerPosition();
-      setCircles((prevCircles) => [
-        ...prevCircles,
-        {
-          id: Date.now(),
-          x: pos.x,
-          y: pos.y,
-          radius: 30,
-          fill: "transparent",
-          stroke: "white",
-          strokeWidth: 3,
-        },
-      ]);
+      // Single click → add circle only if drawing mode is enabled
+      if (drawingModeEnabled) {
+        const stage = e.target.getStage();
+        const pos = stage.getPointerPosition();
+        setCircles((prevCircles) => [
+          ...prevCircles,
+          {
+            id: Date.now(),
+            x: pos.x,
+            y: pos.y,
+            radius: 30,
+            fill: "transparent",
+            stroke: "white",
+            strokeWidth: 3,
+          },
+        ]);
+      }
     }
 
     setIsDrawing(false);
@@ -140,8 +146,22 @@ const KonvaCanvas = () => {
   return (
     <div>
       <h2>Konva.js Canvas</h2>
-      <button onClick={exportToJson}>Export JSON</button>
-      <input type="file" accept=".json" onChange={importFromFile} />
+      <div style={{ display: "flex", gap: "10px", marginBottom: "10px" }}>
+        <button
+          onClick={() => setDrawingModeEnabled(!drawingModeEnabled)}
+          style={{
+            backgroundColor: drawingModeEnabled ? "#4CAF50" : "#f44336",
+            color: "white",
+            border: "none",
+            padding: "8px 16px",
+            cursor: "pointer",
+          }}
+        >
+          Drawing Mode: {drawingModeEnabled ? "ON" : "OFF"}
+        </button>
+        <button onClick={exportToJson}>Export JSON</button>
+        <input type="file" accept=".json" onChange={importFromFile} />
+      </div>
 
       <div
         style={{
